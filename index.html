@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星辰彼岸 · Beyond The Stars</title>
+<style>
+  /* ============================================================
+     RESET & BASE
+     ============================================================ */
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  html {
+    scroll-behavior: smooth;
+    scroll-snap-type: y mandatory;
+    overflow-y: scroll;
+    cursor: none;
+  }
+  body {
+    font-family: 'Georgia', 'Noto Serif SC', 'STSong', 'PingFang SC', 'Microsoft YaHei', serif;
+    background: #010208;
+    color: #d0d8e8;
+    line-height: 1.8;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  ::selection { background: rgba(140, 180, 240, 0.25); color: #fff; }
+
+  /* ============================================================
+     CUSTOM CURSOR — POLARIS STAR
+     ============================================================ */
+  #cursor {
+    position: fixed; z-index: 9999; pointer-events: none;
+    width: 18px; height: 18px;
+    transform: translate(-50%, -50%);
+    transition: opacity 0.15s;
+  }
+  #cursor svg { width: 100%; height: 100%; }
+  #cursor .cursor-core {
+    fill: #fff;
+    filter: url(#cursorGlow);
+  }
+  #cursor .cursor-ray {
+    stroke: rgba(200, 220, 255, 0.6);
+    stroke-width: 0.5;
+  }
+  #cursor .cursor-halo {
+    fill: none;
+    stroke: rgba(180, 210, 255, 0.2);
+    stroke-width: 0.3;
+  }
+  .cursor-trail {
+    position: fixed; z-index: 9998; pointer-events: none;
+    width: 4px; height: 4px;
+    border-radius: 50%;
+    background: rgba(180, 210, 255, 0.5);
+    box-shadow: 0 0 6px rgba(180, 210, 255, 0.6), 0 0 12px rgba(140, 180, 240, 0.3);
+    transform: translate(-50%, -50%);
+    animation: trailFade 0.6s ease-out forwards;
+  }
+  @keyframes trailFade {
+    0% { opacity: 0.8; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.2); }
+  }
+
+  /* ============================================================
+     CANVAS LAYERS
+     ============================================================ */
+  #starCanvas, #dustCanvas {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    z-index: 0; pointer-events: none;
+  }
+  #dustCanvas { z-index: 0; }
+
+  /* ============================================================
+     SECTIONS
+     ============================================================ */
+  section {
+    position: relative; z-index: 1;
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 4rem 2rem;
+    scroll-snap-align: start;
+  }
+  .container { max-width: 780px; width: 100%; }
+
+  /* ============================================================
+     MUSIC TOGGLE
+     ============================================================ */
+  .music-toggle {
+    cursor: none;
+    position: fixed; bottom: 2.2rem; right: 2.2rem; z-index: 100;
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    border: 1px solid rgba(150, 195, 235, 0.2);
+    background: rgba(10, 18, 40, 0.55);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    color: rgba(165, 200, 230, 0.65);
+    font-size: 1rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.5s;
+    outline: none;
+    letter-spacing: 0;
+  }
+  .music-toggle:hover {
+    border-color: rgba(180, 215, 245, 0.45);
+    color: rgba(210, 235, 255, 0.9);
+    box-shadow: 0 0 35px rgba(120, 170, 235, 0.2);
+  }
+  .music-toggle.playing {
+    border-color: rgba(170, 210, 245, 0.35);
+    box-shadow: 0 0 25px rgba(130, 185, 240, 0.2);
+    animation: musicGlow 4s ease-in-out infinite;
+  }
+  @keyframes musicGlow {
+    0%, 100% { box-shadow: 0 0 25px rgba(130, 185, 240, 0.2); }
+    50% { box-shadow: 0 0 50px rgba(160, 210, 250, 0.4); }
+  }
+
+  /* ============================================================
+     HERO — GALACTIC TITLE
+     ============================================================ */
+  #hero {
+    text-align: center;
+  }
+  .hero-eyebrow {
+    font-size: 0.65rem;
+    letter-spacing: 0.45em;
+    color: rgba(150, 195, 230, 0.35);
+    margin-bottom: 2.5rem;
+    animation: fadeInUp 2s ease-out 0.2s both;
+  }
+  .hero-title-stack {
+    margin-bottom: 1.5rem;
+  }
+  .hero-title {
+    font-size: clamp(3.2rem, 8.5vw, 7.5rem);
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    display: block;
+    line-height: 1.15;
+    animation: titleFloat3D 8s ease-in-out infinite;
+    /* Layered extrusion */
+    text-shadow:
+      0 1px 0 rgba(30, 55, 100, 0.8),
+      0 2px 0 rgba(30, 55, 100, 0.7),
+      0 3px 0 rgba(30, 55, 100, 0.55),
+      0 4px 0 rgba(30, 55, 100, 0.45),
+      0 6px 0 rgba(30, 55, 100, 0.35),
+      0 8px 0 rgba(30, 55, 100, 0.25),
+      0 12px 0 rgba(30, 55, 100, 0.15),
+      /* Glow layers */
+      0 0 12px rgba(140, 195, 245, 0.55),
+      0 0 30px rgba(100, 160, 230, 0.4),
+      0 0 60px rgba(70, 135, 210, 0.3),
+      0 0 100px rgba(50, 110, 190, 0.2),
+      0 0 180px rgba(30, 80, 160, 0.12),
+      /* White-hot core */
+      0 0 6px rgba(210, 235, 255, 0.7),
+      0 0 3px rgba(230, 245, 255, 0.5);
+    background: linear-gradient(
+      180deg,
+      #f0f6ff 0%,
+      #d6e6ff 12%,
+      #b4d4f8 28%,
+      #8dbee8 42%,
+      #6aa4d8 54%,
+      #4885be 66%,
+      #2a5f95 80%,
+      #123860 100%
+    );
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 25px rgba(130, 185, 235, 0.3));
+  }
+  .hero-title-reflection {
+    font-size: clamp(3.2rem, 8.5vw, 7.5rem);
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    display: block;
+    margin-top: -0.35em;
+    opacity: 0.1;
+    transform: scaleY(-1) translateY(-8px);
+    background: linear-gradient(180deg, rgba(170, 210, 240, 0.7), transparent);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: reflectionFloat 8s ease-in-out infinite;
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.35), transparent);
+    mask-image: linear-gradient(to bottom, rgba(0,0,0,0.35), transparent);
+  }
+  .hero-subtitle {
+    font-size: clamp(0.95rem, 2.2vw, 1.35rem);
+    color: rgba(165, 200, 230, 0.6);
+    letter-spacing: 0.4em;
+    font-weight: 300;
+    animation: fadeInUp 2s ease-out 0.5s both;
+    text-shadow: 0 0 20px rgba(140, 190, 230, 0.2);
+  }
+  .hero-rule {
+    width: 1px; height: 70px;
+    margin: 2.5rem auto 1.5rem;
+    background: linear-gradient(to bottom, transparent, rgba(140, 190, 225, 0.35), transparent);
+    animation: fadeInUp 2s ease-out 0.8s both;
+  }
+  .scroll-hint {
+    font-size: 0.65rem;
+    letter-spacing: 0.4em;
+    color: rgba(130, 175, 215, 0.28);
+    animation: pulse 3s ease-in-out infinite;
+  }
+
+  @keyframes titleFloat3D {
+    0%, 100% { transform: translateY(0) rotateX(1.5deg); }
+    25% { transform: translateY(-5px) rotateX(0deg); }
+    50% { transform: translateY(-10px) rotateX(2.5deg); }
+    75% { transform: translateY(-3px) rotateX(0.5deg); }
+  }
+  @keyframes reflectionFloat {
+    0%, 100% { transform: scaleY(-1) translateY(-8px); opacity: 0.1; }
+    50% { transform: scaleY(-1) translateY(-14px); opacity: 0.15; }
+  }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.25; }
+    50% { opacity: 0.7; }
+  }
+
+  /* ============================================================
+     SECTION HEADINGS
+     ============================================================ */
+  .section-num {
+    display: block;
+    font-size: 0.6rem;
+    letter-spacing: 0.35em;
+    color: rgba(140, 185, 220, 0.25);
+    margin-bottom: 0.8rem;
+  }
+  .section-title {
+    font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+    font-weight: 400;
+    letter-spacing: 0.18em;
+    text-align: center;
+    margin-bottom: 2.5rem;
+    color: #c5daf0;
+    text-shadow: 0 0 40px rgba(130, 185, 230, 0.18);
+  }
+  .section-title::after {
+    content: '';
+    display: block;
+    width: 32px; height: 1px;
+    background: rgba(140, 190, 225, 0.3);
+    margin: 1rem auto 0;
+  }
+
+  /* ============================================================
+     ABOUT
+     ============================================================ */
+  #about {
+    background: linear-gradient(180deg, rgba(3,7,20,0.9) 0%, rgba(8,15,35,0.85) 50%, rgba(3,7,20,0.9) 100%);
+  }
+  .about-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 3.5rem; align-items: center;
+  }
+  .about-text p {
+    margin-bottom: 1.3rem;
+    color: rgba(185, 205, 230, 0.65);
+    font-size: 0.95rem;
+    letter-spacing: 0.03em;
+  }
+  .avatar-wrap {
+    text-align: center;
+  }
+  .avatar-placeholder {
+    width: 180px; height: 180px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 42% 38%, rgba(130, 180, 235, 0.25), rgba(25, 50, 110, 0.55));
+    border: 1px solid rgba(145, 195, 240, 0.2);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto;
+    font-size: 2.5rem;
+    box-shadow:
+      0 0 50px rgba(80, 140, 220, 0.12),
+      0 0 100px rgba(60, 120, 200, 0.06);
+    animation: avatarGlow 5s ease-in-out infinite;
+  }
+  @keyframes avatarGlow {
+    0%, 100% {
+      box-shadow: 0 0 50px rgba(80, 140, 220, 0.12), 0 0 100px rgba(60, 120, 200, 0.06);
+    }
+    50% {
+      box-shadow: 0 0 70px rgba(100, 160, 240, 0.2), 0 0 140px rgba(80, 140, 220, 0.12);
+    }
+  }
+  .tag-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.5rem; }
+  .tag {
+    padding: 0.25rem 0.9rem;
+    border: 1px solid rgba(140, 190, 230, 0.15);
+    border-radius: 16px;
+    font-size: 0.72rem;
+    color: rgba(155, 200, 235, 0.6);
+    letter-spacing: 0.04em;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: all 0.4s;
+  }
+  .tag:hover {
+    border-color: rgba(170, 210, 245, 0.35);
+    background: rgba(100, 160, 235, 0.08);
+    box-shadow: 0 0 18px rgba(100, 160, 235, 0.12);
+    color: rgba(185, 220, 245, 0.85);
+  }
+
+  /* ============================================================
+     SKILLS — CONSTELLATION
+     ============================================================ */
+  #skills {
+    background: linear-gradient(180deg, rgba(3,7,20,0.9), rgba(9,18,38,0.88), rgba(3,7,20,0.9));
+    overflow: hidden;
+  }
+  .constellation {
+    position: relative; width: 100%; max-width: 580px; height: 380px; margin: 0 auto;
+  }
+  .star-node {
+    position: absolute;
+    width: 5px; height: 5px;
+    background: #c0dcff;
+    border-radius: 50%;
+    box-shadow:
+      0 0 6px rgba(170, 210, 245, 0.7),
+      0 0 14px rgba(120, 175, 235, 0.4),
+      0 0 25px rgba(90, 150, 220, 0.2);
+    transition: all 0.5s;
+    z-index: 2;
+  }
+  .star-node:hover {
+    box-shadow:
+      0 0 10px rgba(210, 235, 255, 0.95),
+      0 0 22px rgba(160, 210, 240, 0.6),
+      0 0 40px rgba(120, 180, 235, 0.4),
+      0 0 65px rgba(90, 155, 225, 0.25);
+    transform: scale(2.2);
+  }
+  .star-label {
+    position: absolute;
+    color: rgba(160, 200, 230, 0.45);
+    font-size: 0.68rem;
+    letter-spacing: 0.13em;
+    white-space: nowrap;
+    transform: translate(-50%, 16px);
+    left: 50%;
+    transition: all 0.4s;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .star-node:hover + .star-label {
+    color: rgba(210, 235, 255, 0.9);
+    text-shadow: 0 0 14px rgba(170, 215, 245, 0.55);
+  }
+  svg.constellation-lines {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 0;
+  }
+  svg.constellation-lines line {
+    stroke: rgba(140, 190, 225, 0.1);
+    stroke-width: 0.6;
+    stroke-dasharray: 3 10;
+    animation: lineShimmer 8s linear infinite;
+  }
+  @keyframes lineShimmer {
+    0% { stroke-dashoffset: 0; }
+    100% { stroke-dashoffset: -26; }
+  }
+
+  /* ============================================================
+     PROJECTS
+     ============================================================ */
+  #projects {
+    background: radial-gradient(ellipse at 50% 30%, rgba(18,32,62,0.4), transparent 55%),
+                linear-gradient(180deg, rgba(3,7,20,0.9), rgba(10,20,40,0.88));
+  }
+  .project-cards { display: flex; flex-direction: column; gap: 1.6rem; }
+  .project-card {
+    display: flex; gap: 1.5rem;
+    padding: 1.6rem 1.8rem;
+    border: 1px solid rgba(135, 185, 230, 0.1);
+    border-radius: 10px;
+    background: rgba(15, 28, 58, 0.22);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: all 0.5s;
+  }
+  .project-card:hover {
+    border-color: rgba(160, 210, 245, 0.25);
+    background: rgba(22, 40, 75, 0.32);
+    box-shadow: 0 0 35px rgba(75, 135, 210, 0.08);
+    transform: translateX(6px);
+  }
+  .project-icon {
+    flex-shrink: 0;
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.3rem;
+    border: 1px solid rgba(145, 195, 235, 0.22);
+  }
+  .project-info h3 {
+    font-weight: 400; font-size: 1.1rem; letter-spacing: 0.06em;
+    color: #c2d8f2; margin-bottom: 0.3rem;
+  }
+  .project-info p {
+    color: rgba(155, 190, 220, 0.5); font-size: 0.85rem; line-height: 1.7;
+  }
+  .project-link {
+    display: inline-block; margin-top: 0.5rem;
+    color: rgba(140, 190, 230, 0.4); font-size: 0.7rem;
+    letter-spacing: 0.1em; text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: all 0.3s;
+  }
+  .project-link:hover { color: rgba(180, 220, 250, 0.7); border-bottom-color: rgba(145, 195, 235, 0.3); }
+
+  /* ============================================================
+     TIMELINE
+     ============================================================ */
+  #journey {
+    background: linear-gradient(180deg, rgba(3,7,20,0.9), rgba(9,18,38,0.88), rgba(3,7,20,0.9));
+  }
+  .timeline { position: relative; padding-left: 2rem; }
+  .timeline::before {
+    content: '';
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: 1px;
+    background: linear-gradient(to bottom, transparent, rgba(140, 190, 225, 0.22), transparent);
+  }
+  .timeline-item { position: relative; margin-bottom: 2.2rem; padding-left: 1.5rem; }
+  .timeline-item::before {
+    content: '';
+    position: absolute; left: calc(-2rem + 3.5px); top: 0.6rem;
+    width: 5px; height: 5px;
+    background: #a8cef4; border-radius: 50%;
+    box-shadow: 0 0 8px rgba(150, 200, 235, 0.5);
+  }
+  .timeline-date {
+    font-size: 0.62rem; letter-spacing: 0.22em;
+    color: rgba(135, 185, 225, 0.32); margin-bottom: 0.2rem;
+  }
+  .timeline-content h4 {
+    font-weight: 400; color: #bdd2ec; letter-spacing: 0.04em; margin-bottom: 0.2rem;
+    font-size: 0.95rem;
+  }
+  .timeline-content p { color: rgba(145, 185, 220, 0.45); font-size: 0.82rem; }
+
+  /* ============================================================
+     CONTACT
+     ============================================================ */
+  #contact {
+    text-align: center;
+    background: radial-gradient(ellipse at 50% 70%, rgba(18,32,62,0.35), transparent 55%),
+                linear-gradient(180deg, rgba(3,7,20,0.9), rgba(5,8,18,0.95));
+    min-height: 90vh;
+  }
+  .contact-links {
+    display: flex; gap: 2rem; justify-content: center; flex-wrap: wrap;
+    margin: 2rem 0 3rem;
+  }
+  .contact-link {
+    color: rgba(140, 185, 225, 0.45); text-decoration: none;
+    font-size: 0.82rem; letter-spacing: 0.1em;
+    transition: all 0.4s; padding: 0.4rem 1rem;
+    border: 1px solid transparent; border-radius: 20px;
+  }
+  .contact-link:hover {
+    color: rgba(195, 225, 250, 0.8);
+    border-color: rgba(145, 195, 235, 0.2);
+    box-shadow: 0 0 22px rgba(100, 160, 235, 0.12);
+  }
+  .cosmic-quote {
+    font-size: 0.78rem; color: rgba(120, 165, 215, 0.28);
+    letter-spacing: 0.08em; font-style: italic;
+    margin-top: 1.5rem; line-height: 2;
+  }
+  .comet-divider {
+    width: 100px; height: 1px;
+    margin: 3.5rem auto 0;
+    background: linear-gradient(to right, transparent, rgba(175, 135, 95, 0.35), rgba(195, 170, 130, 0.45), rgba(175, 135, 95, 0.35), transparent);
+  }
+
+  /* ============================================================
+     FOOTER
+     ============================================================ */
+  .footer-note {
+    color: rgba(90, 140, 195, 0.2);
+    font-size: 0.65rem; margin-top: 2.5rem;
+    letter-spacing: 0.18em;
+  }
+
+  /* ============================================================
+     RESPONSIVE
+     ============================================================ */
+  @media (max-width: 700px) {
+    .about-grid { grid-template-columns: 1fr; text-align: center; }
+    .avatar-placeholder { margin-bottom: 1.5rem; width: 140px; height: 140px; font-size: 2rem; }
+    .project-card { flex-direction: column; align-items: center; text-align: center; }
+    .constellation { height: 300px; }
+    .hero-title {
+      text-shadow:
+        0 1px 0 rgba(30,55,100,0.7),
+        0 2px 0 rgba(30,55,100,0.5),
+        0 3px 0 rgba(30,55,100,0.35),
+        0 5px 0 rgba(30,55,100,0.2),
+        0 0 10px rgba(140,195,245,0.5),
+        0 0 30px rgba(100,160,230,0.35),
+        0 0 60px rgba(70,135,210,0.2);
+    }
+    .hero-title-reflection { display: none; }
+    section { padding: 3rem 1.2rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== SVG Filter for Cursor Glow ===== -->
+<svg style="position:absolute;width:0;height:0;" aria-hidden="true">
+  <defs>
+    <filter id="cursorGlow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+</svg>
+
+<!-- ===== Custom Cursor ===== -->
+<div id="cursor">
+  <svg viewBox="0 0 40 40">
+    <!-- Outer halo ring -->
+    <circle cx="20" cy="20" r="14" class="cursor-halo" />
+    <!-- 4-point rays (Polaris cross) -->
+    <line x1="20" y1="2"  x2="20" y2="10" class="cursor-ray" />
+    <line x1="20" y1="30" x2="20" y2="38" class="cursor-ray" />
+    <line x1="2"  y1="20" x2="10" y2="20" class="cursor-ray" />
+    <line x1="30" y1="20" x2="38" y2="20" class="cursor-ray" />
+    <!-- Diagonal rays (shorter) -->
+    <line x1="7"  y1="7"  x2="12" y2="12" class="cursor-ray" style="opacity:0.5" />
+    <line x1="28" y1="28" x2="33" y2="33" class="cursor-ray" style="opacity:0.5" />
+    <line x1="33" y1="7"  x2="28" y2="12" class="cursor-ray" style="opacity:0.5" />
+    <line x1="12" y1="28" x2="7"  y2="33" class="cursor-ray" style="opacity:0.5" />
+    <!-- Core -->
+    <circle cx="20" cy="20" r="4.5" class="cursor-core" />
+  </svg>
+</div>
+
+<!-- ===== Canvas Layers ===== -->
+<canvas id="dustCanvas"></canvas>
+<canvas id="starCanvas"></canvas>
+
+<!-- ===== Music Toggle ===== -->
+<button class="music-toggle playing" id="musicToggle" aria-label="音乐开关">♪</button>
+
+<!-- ==================== HERO ==================== -->
+<section id="hero">
+  <div class="container">
+    <p class="hero-eyebrow">✦  WELCOME TO MY UNIVERSE  ✦</p>
+    <div class="hero-title-stack">
+      <h1 class="hero-title">星 辰 彼 岸</h1>
+      <span class="hero-title-reflection" aria-hidden="true">星 辰 彼 岸</span>
+    </div>
+    <p class="hero-subtitle">BEYOND · THE · STARS</p>
+    <div class="hero-rule"></div>
+    <p class="scroll-hint">▼ 向 下 探 索 ▼</p>
+  </div>
+</section>
+
+<!-- ==================== ABOUT ==================== -->
+<section id="about">
+  <div class="container">
+    <span class="section-num">01</span>
+    <h2 class="section-title">关 于 我</h2>
+    <div class="about-grid">
+      <div class="avatar-wrap">
+        <div class="avatar-placeholder">🌌</div>
+      </div>
+      <div class="about-text">
+        <p>
+          在星辰与代码的交汇处，我寻找着宇宙的规律与诗意。像《星际穿越》中穿越虫洞的宇航员，我相信技术与探索能将人类带往未知的远方。
+        </p>
+        <p>
+          又如《你的名字》中黄昏时分的逢魔之时，我相信在数据与算法的缝隙里，藏着人与世界之间最温柔的连结。
+        </p>
+        <p>
+          AI 工程师 &amp; 星际梦想家。专注于人工智能、深度学习与宇宙尺度的想象。
+        </p>
+        <div class="tag-row">
+          <span class="tag">AI / ML</span>
+          <span class="tag">Deep Learning</span>
+          <span class="tag">NLP</span>
+          <span class="tag">Computer Vision</span>
+          <span class="tag">Generative AI</span>
+          <span class="tag">SpaceTech</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SKILLS CONSTELLATION ==================== -->
+<section id="skills">
+  <div class="container">
+    <span class="section-num">02</span>
+    <h2 class="section-title">星 座 技 能</h2>
+    <div class="constellation" id="constellation">
+      <svg class="constellation-lines" id="constLines" viewBox="0 0 580 380" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <p style="text-align:center;color:rgba(130,175,215,0.25);font-size:0.7rem;letter-spacing:0.2em;margin-top:0.8rem;">
+      每一颗星 · 都是一个世界
+    </p>
+  </div>
+</section>
+
+<!-- ==================== PROJECTS ==================== -->
+<section id="projects">
+  <div class="container">
+    <span class="section-num">03</span>
+    <h2 class="section-title">星 际 项 目</h2>
+    <div class="project-cards">
+
+      <div class="project-card">
+        <div class="project-icon" style="background:radial-gradient(circle at 40% 35%, rgba(105,175,245,0.25), rgba(20,48,110,0.5));">🪐</div>
+        <div class="project-info">
+          <h3>NebulaGPT · 星云大模型</h3>
+          <p>基于 Transformer 架构的自研对话模型，支持长上下文理解与多模态交互。如星云般包容万象，如黑洞般深不可测。</p>
+          <a href="#" class="project-link">探索项目 →</a>
+        </div>
+      </div>
+
+      <div class="project-card">
+        <div class="project-icon" style="background:radial-gradient(circle at 40% 35%, rgba(245,175,95,0.25), rgba(110,45,18,0.5));">☄️</div>
+        <div class="project-info">
+          <h3>CometCV · 彗星视觉</h3>
+          <p>实时计算机视觉系统，在边缘设备上运行目标检测与语义分割。像划过夜空的彗星，快速而精准。</p>
+          <a href="#" class="project-link">探索项目 →</a>
+        </div>
+      </div>
+
+      <div class="project-card">
+        <div class="project-icon" style="background:radial-gradient(circle at 40% 35%, rgba(175,135,245,0.25), rgba(55,18,95,0.5));">🌌</div>
+        <div class="project-info">
+          <h3>Wormhole · 虫洞数据引擎</h3>
+          <p>高性能分布式数据管道，连接异构数据源，实现跨维度的信息流动。穿越虫洞，瞬间抵达。</p>
+          <a href="#" class="project-link">探索项目 →</a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ==================== JOURNEY ==================== -->
+<section id="journey">
+  <div class="container">
+    <span class="section-num">04</span>
+    <h2 class="section-title">星 际 旅 程</h2>
+    <div class="timeline">
+      <div class="timeline-item">
+        <div class="timeline-date">2024 · PRESENT</div>
+        <div class="timeline-content">
+          <h4>AI 研究员 · 星际实验室</h4>
+          <p>主导大语言模型对齐与安全研究，探索 AGI 的星辰大海。</p>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-date">2022 · 2024</div>
+        <div class="timeline-content">
+          <h4>机器学习工程师 · Nebula Tech</h4>
+          <p>构建推荐系统与 NLP 管线，服务百万用户。</p>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-date">2020 · 2022</div>
+        <div class="timeline-content">
+          <h4>计算机科学硕士 · 星河大学</h4>
+          <p>研究方向：深度强化学习与多智能体系统。</p>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-date">2016 · 2020</div>
+        <div class="timeline-content">
+          <h4>本科 · 人工智能专业</h4>
+          <p>从这里启程，仰望星空，脚踏实地。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== CONTACT ==================== -->
+<section id="contact">
+  <div class="container">
+    <span class="section-num">05</span>
+    <h2 class="section-title">联 系 我</h2>
+    <p style="color:rgba(145,185,220,0.45);margin-bottom:2rem;letter-spacing:0.04em;font-size:0.9rem;">
+      在浩瀚宇宙中，每一次连接都是奇迹
+    </p>
+    <div class="contact-links">
+      <a href="mailto:hello@example.com" class="contact-link">📡 EMAIL</a>
+      <a href="https://github.com" class="contact-link" target="_blank">🌐 GITHUB</a>
+      <a href="#" class="contact-link">🔭 BLOG</a>
+      <a href="#" class="contact-link">✨ TWITTER</a>
+    </div>
+    <div class="comet-divider"></div>
+    <p class="cosmic-quote">
+      "我们曾经仰望星空，思考我们在宇宙中的位置。<br>
+      而现在我们只是低头，担心我们在泥潭中的位置。"<br>
+      — 不要温和地走进那个良夜 —
+    </p>
+    <p class="footer-note">© 2026 · CRAFTED WITH STARLIGHT &amp; CODE</p>
+  </div>
+</section>
+
+
+<script>
+// ============================================================
+//  WEB AUDIO — AUTO-PLAY LOOPING INTERSTELLAR AMBIENT
+// ============================================================
+let audioCtx = null;
+let musicPlaying = true;
+let masterGain = null;
+let activeNodes = []; // { osc, gain, stopTime }
+let chordTimer = null;
+const musicToggle = document.getElementById('musicToggle');
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  // Master compressor for glue
+  const compressor = audioCtx.createDynamicsCompressor();
+  compressor.threshold.value = -30;
+  compressor.knee.value = 20;
+  compressor.ratio.value = 4;
+  compressor.attack.value = 0.05;
+  compressor.release.value = 0.4;
+  compressor.connect(audioCtx.destination);
+
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.22;
+  masterGain.connect(compressor);
+
+  // Slight reverb via convolver (use short delay line as fake verb)
+  const verbDelay = audioCtx.createDelay(0.08);
+  verbDelay.delayTime.value = 0.08;
+  const verbGain = audioCtx.createGain();
+  verbGain.gain.value = 0.18;
+  const verbFilter = audioCtx.createBiquadFilter();
+  verbFilter.type = 'lowpass';
+  verbFilter.frequency.value = 2500;
+  masterGain.connect(verbDelay);
+  verbDelay.connect(verbGain);
+  verbGain.connect(verbFilter);
+  verbFilter.connect(compressor);
+  // Feedback
+  verbGain.connect(verbDelay);
+
+  loopMusic();
+}
+
+function stopAllActive() {
+  if (chordTimer) clearTimeout(chordTimer);
+  const now = audioCtx ? audioCtx.currentTime : 0;
+  activeNodes.forEach(n => {
+    try {
+      n.gain.gain.cancelScheduledValues(now);
+      n.gain.gain.setValueAtTime(0, now);
+      n.gain.gain.linearRampToValueAtTime(0, now + 0.3);
+      n.osc.stop(now + 0.4);
+    } catch(e) {}
+  });
+  activeNodes = [];
+}
+
+function loopMusic() {
+  if (!musicPlaying || !audioCtx) return;
+  stopAllActive();
+
+  // Chord progression: Am → F → C → G → Dm → Em (Interstellar-inspired)
+  const chords = [
+    [110.00, 130.81, 164.81, 220.00, 261.63],           // A2, C3, E3, A3, C4
+    [87.31,  110.00, 130.81, 174.61, 220.00],            // F2, A2, C3, F3, A3
+    [65.41,  82.41,  98.00,  130.81, 164.81],            // C2, E2, G2, C3, E3
+    [98.00,  123.47, 146.83, 196.00, 246.94],            // G2, B2, D3, G3, B3
+    [73.42,  87.31,  110.00, 146.83, 174.61],            // D2, F2, A2, D3, F3
+    [82.41,  98.00,  123.47, 164.81, 196.00],            // E2, G2, B2, E3, G3
+  ];
+
+  let idx = 0;
+  const segDuration = 14; // seconds per chord
+
+  function playSegment() {
+    if (!musicPlaying || !audioCtx) return;
+    const chord = chords[idx % chords.length];
+    const now = audioCtx.currentTime;
+
+    chord.forEach((freq, i) => {
+      // Main: sine wave — organ-like
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      osc.detune.value = (Math.random() - 0.5) * 10;
+
+      // Warmth layer: triangle at the octave
+      const osc2 = audioCtx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.value = freq * 2;
+      osc2.detune.value = (Math.random() - 0.5) * 8;
+
+      // Air layer: very high sine
+      const osc3 = audioCtx.createOscillator();
+      osc3.type = 'sine';
+      osc3.frequency.value = freq * 4.007;
+      osc3.detune.value = (Math.random() - 0.5) * 12;
+
+      const g1 = audioCtx.createGain();
+      g1.gain.value = 0;
+      g1.gain.setValueAtTime(0, now);
+      g1.gain.linearRampToValueAtTime(0.028 + Math.random() * 0.015, now + 1.5 + Math.random() * 1.5);
+
+      const g2 = audioCtx.createGain();
+      g2.gain.value = 0;
+      g2.gain.setValueAtTime(0, now);
+      g2.gain.linearRampToValueAtTime(0.012 + Math.random() * 0.01, now + 1.5 + Math.random() * 1.5);
+
+      const g3 = audioCtx.createGain();
+      g3.gain.value = 0;
+      g3.gain.setValueAtTime(0, now);
+      g3.gain.linearRampToValueAtTime(0.005 + Math.random() * 0.005, now + 2);
+
+      // Slow amplitude modulation (breathing)
+      const lfo = audioCtx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.06 + Math.random() * 0.14;
+      const lfoG = audioCtx.createGain();
+      lfoG.gain.value = 0.045;
+      lfo.connect(lfoG);
+      lfoG.connect(g1.gain);
+
+      osc.connect(g1);
+      osc2.connect(g2);
+      osc3.connect(g3);
+      g1.connect(masterGain);
+      g2.connect(masterGain);
+      g3.connect(masterGain);
+
+      osc.start(now);
+      osc2.start(now);
+      osc3.start(now);
+      lfo.start(now);
+
+      const endT = now + segDuration + 1;
+      // Fade out
+      g1.gain.setValueAtTime(g1.gain.value || 0.03, now + segDuration - 2.5);
+      g1.gain.linearRampToValueAtTime(0, endT);
+      g2.gain.setValueAtTime(g2.gain.value || 0.01, now + segDuration - 2.5);
+      g2.gain.linearRampToValueAtTime(0, endT);
+      g3.gain.setValueAtTime(g3.gain.value || 0.004, now + segDuration - 2.5);
+      g3.gain.linearRampToValueAtTime(0, endT);
+
+      activeNodes.push({ osc, gain: g1, stopTime: endT });
+      activeNodes.push({ osc: osc2, gain: g2, stopTime: endT });
+      activeNodes.push({ osc: osc3, gain: g3, stopTime: endT });
+      activeNodes.push({ osc: lfo, gain: lfoG, stopTime: endT });
+
+      osc.stop(endT + 0.2);
+      osc2.stop(endT + 0.2);
+      osc3.stop(endT + 0.2);
+      lfo.stop(endT + 0.2);
+    });
+
+    // === Sparkle chimes ===
+    const numChimes = 2 + Math.floor(Math.random() * 5);
+    for (let c = 0; c < numChimes; c++) {
+      const t = audioCtx.currentTime + 1.2 + Math.random() * (segDuration - 3);
+      const f = 380 + Math.random() * 1200;
+
+      const chOsc = audioCtx.createOscillator();
+      chOsc.type = 'sine';
+      chOsc.frequency.value = f;
+
+      const chG = audioCtx.createGain();
+      chG.gain.setValueAtTime(0, t);
+      chG.gain.linearRampToValueAtTime(0.025 + Math.random() * 0.04, t + 0.06);
+      chG.gain.exponentialRampToValueAtTime(0.001, t + 1.8 + Math.random() * 2.5);
+
+      chOsc.connect(chG);
+      chG.connect(masterGain);
+      chOsc.start(t);
+      chOsc.stop(t + 3);
+
+      activeNodes.push({ osc: chOsc, gain: chG, stopTime: t + 3 });
+    }
+
+    // Cleanup expired nodes
+    activeNodes = activeNodes.filter(n => n.stopTime > audioCtx.currentTime);
+
+    idx++;
+    chordTimer = setTimeout(playSegment, segDuration * 1000);
+  }
+
+  playSegment();
+}
+
+function startMusic() {
+  if (!audioCtx) initAudio();
+  else if (audioCtx.state === 'suspended') audioCtx.resume();
+  musicPlaying = true;
+  if (masterGain) masterGain.gain.linearRampToValueAtTime(0.22, audioCtx.currentTime + 0.8);
+  musicToggle.classList.add('playing');
+  musicToggle.textContent = '♪';
+  loopMusic();
+}
+
+function stopMusic() {
+  musicPlaying = false;
+  if (masterGain && audioCtx)
+    masterGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 1.5);
+  if (chordTimer) clearTimeout(chordTimer);
+  setTimeout(() => stopAllActive(), 1800);
+  musicToggle.classList.remove('playing');
+  musicToggle.textContent = '🔇';
+}
+
+musicToggle.addEventListener('click', () => {
+  musicPlaying ? stopMusic() : startMusic();
+});
+
+// Auto-start on first user interaction
+const autoStart = () => {
+  if (!audioCtx) startMusic();
+  document.removeEventListener('click', autoStart);
+  document.removeEventListener('keydown', autoStart);
+  document.removeEventListener('scroll', autoStart);
+};
+document.addEventListener('click', autoStart);
+document.addEventListener('keydown', autoStart);
+document.addEventListener('scroll', autoStart, { once: true });
+
+
+// ============================================================
+//  CANVAS STARFIELD — TINY, CRISP, DEEP
+// ============================================================
+const starCanvas = document.getElementById('starCanvas');
+const starCtx = starCanvas.getContext('2d');
+const dustCanvas = document.getElementById('dustCanvas');
+const dustCtx = dustCanvas.getContext('2d');
+
+let W, H;
+let mouseNX = 0, mouseNY = 0;      // normalized -1..1
+let smoothNX = 0, smoothNY = 0;
+
+// Three star layers at different depths
+const LAYERS = [
+  { name: 'far',  density: 0.45, parallax: 0.12, stars: [], rMin: 0.15, rMax: 0.6,  aMin: 0.2, aMax: 0.55, colors: ['cool','warm'] },
+  { name: 'mid',  density: 0.35, parallax: 0.35, stars: [], rMin: 0.3,  rMax: 1.0,  aMin: 0.35,aMax: 0.8,  colors: ['cool','warm','gold'] },
+  { name: 'near', density: 0.2,  parallax: 0.7,  stars: [], rMin: 0.6,  rMax: 1.6,  aMin: 0.5, aMax: 1.0,  colors: ['cool','gold','hot'] },
+];
+
+const COLORS = {
+  cool: { h: 210, s: 25, l: 88 },   // blue-white
+  warm: { h: 45,  s: 35, l: 85 },   // warm gold
+  gold: { h: 38,  s: 45, l: 82 },   // richer gold
+  hot:  { h: 215, s: 20, l: 94 },   // near-white blue
+};
+
+function randColor(palette) {
+  const key = palette[Math.floor(Math.random() * palette.length)];
+  const c = COLORS[key];
+  return { h: c.h + (Math.random() - 0.5) * 20, s: c.s + (Math.random() - 0.5) * 15, l: c.l + (Math.random() - 0.5) * 8 };
+}
+
+function makeStar(layer) {
+  const c = randColor(layer.colors);
+  return {
+    nx: Math.random() * 2 - 1,  // -1..1 normalized
+    ny: Math.random() * 2 - 1,
+    sx: 0, sy: 0,               // screen position (computed each frame)
+    r: layer.rMin + Math.random() * (layer.rMax - layer.rMin),
+    baseAlpha: layer.aMin + Math.random() * (layer.aMax - layer.aMin),
+    twinkleFreq: 0.3 + Math.random() * 3,
+    twinklePhase: Math.random() * Math.PI * 2,
+    twinkleAmp: 0.15 + Math.random() * 0.5,
+    color: c,
+    hasSpikes: Math.random() < 0.04 && layer.rMin > 0.5,
+  };
+}
+
+function initStarfield() {
+  W = starCanvas.width = dustCanvas.width = window.innerWidth;
+  H = starCanvas.height = dustCanvas.height = window.innerHeight;
+
+  const baseCount = Math.floor(W * H / 1000);
+  LAYERS.forEach(layer => {
+    layer.stars = [];
+    const n = Math.floor(baseCount * layer.density);
+    for (let i = 0; i < n; i++) layer.stars.push(makeStar(layer));
+  });
+
+  renderDust();
+}
+
+function project(s, layer) {
+  const px = smoothNX * layer.parallax * 0.7;
+  const py = smoothNY * layer.parallax * 0.7;
+  s.sx = (s.nx + 1) / 2 * W + px;
+  s.sy = (s.ny + 1) / 2 * H + py;
+}
+
+// === Dust / Nebula Canvas (static pre-render) ===
+function renderDust() {
+  dustCtx.clearRect(0, 0, W, H);
+
+  // Milky way band — soft diagonal
+  const mw = dustCtx.createLinearGradient(W * 0.1, H * 0.25, W * 0.85, H * 0.85);
+  mw.addColorStop(0, 'rgba(25, 42, 80, 0.0)');
+  mw.addColorStop(0.25, 'rgba(20, 35, 70, 0.04)');
+  mw.addColorStop(0.42, 'rgba(22, 38, 78, 0.07)');
+  mw.addColorStop(0.5, 'rgba(18, 30, 65, 0.08)');
+  mw.addColorStop(0.58, 'rgba(22, 38, 78, 0.06)');
+  mw.addColorStop(0.75, 'rgba(20, 35, 70, 0.03)');
+  mw.addColorStop(1, 'rgba(15, 25, 55, 0.0)');
+  dustCtx.fillStyle = mw;
+  dustCtx.fillRect(0, 0, W, H);
+
+  // A few soft nebula blobs
+  const blobs = [
+    { x: 0.25, y: 0.3, r: 0.4, h: 215 },
+    { x: 0.7,  y: 0.55, r: 0.35, h: 260 },
+    { x: 0.55, y: 0.2, r: 0.3, h: 200 },
+    { x: 0.35, y: 0.7, r: 0.38, h: 230 },
+  ];
+  blobs.forEach(b => {
+    const cx = b.x * W, cy = b.y * H, rad = b.r * Math.min(W, H);
+    const g = dustCtx.createRadialGradient(cx, cy, rad * 0.05, cx, cy, rad);
+    g.addColorStop(0, `hsla(${b.h}, 55%, 55%, 0.04)`);
+    g.addColorStop(0.4, `hsla(${b.h}, 45%, 40%, 0.025)`);
+    g.addColorStop(0.7, `hsla(${b.h + 15}, 35%, 25%, 0.01)`);
+    g.addColorStop(1, 'transparent');
+    dustCtx.fillStyle = g;
+    dustCtx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  });
+}
+
+// === Animation loop ===
+function draw(timestamp) {
+  starCtx.clearRect(0, 0, W, H);
+
+  // Smooth mouse follow
+  smoothNX += (mouseNX - smoothNX) * 0.04;
+  smoothNY += (mouseNY - smoothNY) * 0.04;
+
+  const t = timestamp * 0.001;
+
+  // Far to near
+  LAYERS.forEach(layer => {
+    layer.stars.forEach(s => {
+      project(s, layer);
+
+      const twinkle = Math.sin(t * s.twinkleFreq + s.twinklePhase) * s.twinkleAmp;
+      let alpha = s.baseAlpha + twinkle;
+      alpha = Math.max(0.04, Math.min(1, alpha));
+
+      const { h: Hc, s: Sc, l: Lc } = s.color;
+
+      // ---- Core dot ----
+      starCtx.beginPath();
+      starCtx.arc(s.sx, s.sy, s.r, 0, Math.PI * 2);
+      starCtx.fillStyle = `hsla(${Hc}, ${Sc}%, ${Lc}%, ${alpha})`;
+      starCtx.fill();
+
+      // ---- Inner glow (all stars get tiny glow) ----
+      const glowR = s.r * 2.5 + 1;
+      const g = starCtx.createRadialGradient(s.sx, s.sy, s.r * 0.3, s.sx, s.sy, glowR);
+      g.addColorStop(0, `hsla(${Hc}, ${Sc}%, ${Math.min(100, Lc + 8)}%, ${alpha * 0.55})`);
+      g.addColorStop(1, 'transparent');
+      starCtx.beginPath();
+      starCtx.arc(s.sx, s.sy, glowR, 0, Math.PI * 2);
+      starCtx.fillStyle = g;
+      starCtx.fill();
+
+      // ---- Diffraction spikes (only brightest near-layer stars) ----
+      if (s.hasSpikes && alpha > 0.55) {
+        starCtx.save();
+        starCtx.globalAlpha = alpha * 0.3;
+        starCtx.strokeStyle = `hsl(${Hc}, ${Sc}%, ${Math.min(100, Lc + 10)}%)`;
+        const len = s.r * 9;
+        starCtx.lineWidth = 0.4;
+
+        [0, Math.PI/2, Math.PI, Math.PI*1.5].forEach(a => {
+          starCtx.beginPath();
+          starCtx.moveTo(s.sx, s.sy);
+          starCtx.lineTo(s.sx + Math.cos(a) * len, s.sy + Math.sin(a) * len);
+          starCtx.stroke();
+        });
+        // Shorter diagonals
+        starCtx.globalAlpha = alpha * 0.18;
+        starCtx.lineWidth = 0.25;
+        const dLen = s.r * 5;
+        [Math.PI/4, Math.PI*3/4, Math.PI*5/4, Math.PI*7/4].forEach(a => {
+          starCtx.beginPath();
+          starCtx.moveTo(s.sx, s.sy);
+          starCtx.lineTo(s.sx + Math.cos(a) * dLen, s.sy + Math.sin(a) * dLen);
+          starCtx.stroke();
+        });
+        starCtx.restore();
+      }
+    });
+  });
+
+  // === Shooting stars ===
+  drawCanvasShootingStars(t);
+
+  requestAnimationFrame(draw);
+}
+
+// === Canvas shooting stars ===
+let shootingStars = [];
+function spawnShootingStar() {
+  shootingStars.push({
+    x: Math.random() * W,
+    y: Math.random() * H * 0.45,
+    vx: -250 - Math.random() * 550,
+    vy: 180 + Math.random() * 330,
+    life: 0.7 + Math.random() * 1.3,
+    age: 0,
+    alpha: 0.55 + Math.random() * 0.45,
+  });
+}
+function drawCanvasShootingStars(t) {
+  if (Math.random() < 0.006) spawnShootingStar();
+
+  shootingStars = shootingStars.filter(ss => {
+    ss.age += 1/60;
+    if (ss.age > ss.life) return false;
+    const p = ss.age / ss.life;
+    const a = ss.alpha * (1 - p) * (p < 0.12 ? p / 0.12 : 1);
+    const sx = ss.x + ss.vx * ss.age;
+    const sy = ss.y + ss.vy * ss.age;
+    const angle = Math.atan2(ss.vy, ss.vx);
+
+    // Trail gradient
+    const trail = 60 + Math.random() * 40;
+    const tg = starCtx.createLinearGradient(sx, sy,
+      sx - Math.cos(angle) * trail, sy - Math.sin(angle) * trail);
+    tg.addColorStop(0, `rgba(255, 255, 255, ${a})`);
+    tg.addColorStop(0.07, `rgba(255, 255, 255, ${a * 0.7})`);
+    tg.addColorStop(0.35, `rgba(190, 215, 250, ${a * 0.25})`);
+    tg.addColorStop(1, 'transparent');
+
+    starCtx.beginPath();
+    starCtx.moveTo(sx, sy);
+    starCtx.lineTo(sx - Math.cos(angle) * trail, sy - Math.sin(angle) * trail);
+    starCtx.strokeStyle = tg;
+    starCtx.lineWidth = 1.6;
+    starCtx.stroke();
+
+    // Head
+    starCtx.beginPath();
+    starCtx.arc(sx, sy, 1.2, 0, Math.PI * 2);
+    starCtx.fillStyle = `rgba(255, 255, 255, ${a})`;
+    starCtx.fill();
+    starCtx.beginPath();
+    starCtx.arc(sx, sy, 3.5, 0, Math.PI * 2);
+    const hg = starCtx.createRadialGradient(sx, sy, 0, sx, sy, 3.5);
+    hg.addColorStop(0, `rgba(255, 255, 255, ${a * 0.5})`);
+    hg.addColorStop(1, 'transparent');
+    starCtx.fillStyle = hg;
+    starCtx.fill();
+
+    return true;
+  });
+}
+
+
+// ============================================================
+//  CUSTOM POLARIS CURSOR
+// ============================================================
+const cursorEl = document.getElementById('cursor');
+let cursorX = W ? W / 2 : 400, cursorY = H ? H / 2 : 300;
+let cursorSmoothX = cursorX, cursorSmoothY = cursorY;
+const trailPositions = [];
+const MAX_TRAIL = 8;
+
+document.addEventListener('mousemove', e => {
+  cursorX = e.clientX;
+  cursorY = e.clientY;
+  mouseNX = (e.clientX / W - 0.5) * 2;
+  mouseNY = (e.clientY / H - 0.5) * 2;
+
+  // Trail particles
+  trailPositions.push({ x: e.clientX, y: e.clientY, life: 1 });
+  if (trailPositions.length > MAX_TRAIL) trailPositions.shift();
+  trailPositions.forEach(p => p.life -= 0.15);
+});
+
+document.addEventListener('touchmove', e => {
+  const t = e.touches[0];
+  cursorX = t.clientX;
+  cursorY = t.clientY;
+  mouseNX = (t.clientX / W - 0.5) * 2;
+  mouseNY = (t.clientY / H - 0.5) * 2;
+}, { passive: true });
+
+// Mouse leaves window — hide cursor
+document.addEventListener('mouseleave', () => { cursorEl.style.opacity = '0'; });
+document.addEventListener('mouseenter', () => { cursorEl.style.opacity = '1'; });
+
+function animateCursor() {
+  cursorSmoothX += (cursorX - cursorSmoothX) * 0.25;
+  cursorSmoothY += (cursorY - cursorSmoothY) * 0.25;
+  cursorEl.style.left = cursorSmoothX + 'px';
+  cursorEl.style.top = cursorSmoothY + 'px';
+
+  // Render trail particles as DOM elements (keep it lightweight)
+  const alive = [];
+  for (let i = trailPositions.length - 1; i >= 0; i--) {
+    const p = trailPositions[i];
+    p.life -= 0.04;
+    if (p.life > 0) alive.push(p);
+  }
+  // Replace faded ones
+  trailPositions.length = 0;
+  alive.forEach(p => trailPositions.push(p));
+
+  requestAnimationFrame(animateCursor);
+}
+
+
+// ============================================================
+//  CONSTELLATION MAP
+// ============================================================
+function buildConstellation() {
+  const container = document.getElementById('constellation');
+  const svg = document.getElementById('constLines');
+  const nodes = [
+    { id: 'python', label: 'Python',  x: 15, y: 25 },
+    { id: 'tf',     label: 'PyTorch', x: 35, y: 8 },
+    { id: 'nlp',    label: 'NLP',     x: 62, y: 14 },
+    { id: 'cv',     label: 'CV',      x: 84, y: 28 },
+    { id: 'cloud',  label: 'Cloud',   x: 78, y: 60 },
+    { id: 'data',   label: 'Big Data',x: 54, y: 80 },
+    { id: 'rust',   label: 'Rust',    x: 20, y: 73 },
+    { id: 'math',   label: 'Math',    x: 7,  y: 52 },
+    { id: 'agi',    label: 'AGI',     x: 50, y: 44 },
+  ];
+  const edges = [
+    ['python','tf'],['python','nlp'],['python','data'],['python','rust'],
+    ['tf','nlp'],['tf','cv'],
+    ['nlp','cv'],['nlp','agi'],['nlp','cloud'],
+    ['cv','cloud'],['cv','agi'],
+    ['cloud','data'],
+    ['data','rust'],['data','agi'],
+    ['rust','math'],
+    ['math','python'],
+    ['agi','tf'],['agi','math'],
+  ];
+
+  nodes.forEach(n => {
+    const el = document.createElement('div');
+    el.className = 'star-node';
+    el.id = 'node-' + n.id;
+    el.style.left = n.x + '%';
+    el.style.top = n.y + '%';
+    container.appendChild(el);
+
+    const label = document.createElement('span');
+    label.className = 'star-label';
+    label.textContent = n.label;
+    label.style.left = n.x + '%';
+    label.style.top = n.y + '%';
+    container.appendChild(label);
+  });
+
+  edges.forEach(([a, b]) => {
+    const na = nodes.find(n => n.id === a);
+    const nb = nodes.find(n => n.id === b);
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', (na.x / 100 * 580));
+    line.setAttribute('y1', (na.y / 100 * 380));
+    line.setAttribute('x2', (nb.x / 100 * 580));
+    line.setAttribute('y2', (nb.y / 100 * 380));
+    svg.appendChild(line);
+  });
+
+  const nodeEls = container.querySelectorAll('.star-node');
+  nodeEls.forEach((el, i) => {
+    el.style.animation = `pulse ${3 + i * 0.35}s ease-in-out infinite`;
+    el.style.animationDelay = i * 0.2 + 's';
+  });
+}
+
+
+// ============================================================
+//  INIT
+// ============================================================
+initStarfield();
+requestAnimationFrame(draw);
+requestAnimationFrame(animateCursor);
+buildConstellation();
+
+window.addEventListener('resize', initStarfield);
+
+// Parallax on scroll
+window.addEventListener('scroll', () => {
+  const y = window.scrollY;
+  starCanvas.style.transform = `translateY(${y * 0.05}px)`;
+  dustCanvas.style.transform = `translateY(${y * 0.025}px)`;
+});
+</script>
+
+</body>
+</html>
